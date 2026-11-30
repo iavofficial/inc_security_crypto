@@ -42,7 +42,7 @@ Expected<std::monostate, common::DaemonErrorCode> PqcProviderVerifyHandler::Vali
 }
 
 Expected<std::monostate, common::DaemonErrorCode> PqcProviderVerifyHandler::InitializeContext(
-    const handler::InitializationParams& init_params)
+    const common::InitializationParams& init_params)
 {
     m_key = nullptr;
     // Validate the algorithm and bind the non-owning key handler required

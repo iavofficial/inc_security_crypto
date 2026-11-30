@@ -11,7 +11,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include "score/crypto/src/daemon/provider/handler/handler_init_params.hpp"
+#include "score/crypto/src/daemon/common/context/handler_init_params.hpp"
 #include "score/crypto/src/daemon/common/actors.hpp"
 #include "score/crypto/src/daemon/provider/handler/operations/verify_handler_operations.hpp"
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/key_management/pqc_provider_key_factory.hpp"
@@ -57,7 +57,7 @@ TEST(PqcProviderVerificationTest, RejectsUnsupportedAndMissingKeys)
 
     // ML-DSA-44 requires a bound verification key during initialization.
     PqcProviderVerifyHandler handler{std::make_unique<Executor>(), *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
-    ::score::crypto::daemon::provider::handler::InitializationParams params{};
+    ::score::crypto::daemon::common::InitializationParams params{};
     params.provider_id = kProviderId;
     auto result = handler.InitializeContext(params);
     ASSERT_FALSE(result.has_value());
@@ -69,7 +69,7 @@ TEST(PqcProviderVerificationTest, RejectsUnassignedProviderId)
     PqcProviderVerifyHandler handler{std::make_unique<Executor>(), *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
     // Both IDs default to invalid; matching invalid IDs must not authorize a cast.
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, {}};
-    ::score::crypto::daemon::provider::handler::InitializationParams params{};
+    ::score::crypto::daemon::common::InitializationParams params{};
     params.bound_key_handler = &key;
 
     auto result = handler.InitializeContext(params);
@@ -82,7 +82,7 @@ TEST(PqcProviderVerificationTest, RejectsKeyFromAnotherProvider)
     PqcProviderVerifyHandler handler{std::make_unique<Executor>(), *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
     const auto handle = SignatureHandle();
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, handle};
-    ::score::crypto::daemon::provider::handler::InitializationParams params{};
+    ::score::crypto::daemon::common::InitializationParams params{};
     params.provider_id = common::ProviderId{8U};
     params.bound_key_handler = &key;
 
@@ -103,7 +103,7 @@ TEST(PqcProviderVerificationTest, ValidatesKeyTypeAndSignatureSize)
     PqcProviderKeyHandler public_key{nullptr,
                                     std::vector<std::uint8_t>(1311U),
                                     SignatureHandle("ML-DSA-44", key_management::KeyMaterialKind::kPublicKey)};
-    ::score::crypto::daemon::provider::handler::InitializationParams params{};
+    ::score::crypto::daemon::common::InitializationParams params{};
     params.provider_id = kProviderId;
     params.bound_key_handler = &public_key;
     auto result = handler.InitializeContext(params);
@@ -142,7 +142,7 @@ TEST(PqcProviderVerificationTest, InitializesWithImportedPublicKeyAndReachesBack
         ASSERT_TRUE(imported.has_value());
 
         PqcProviderVerifyHandler handler{std::make_unique<Executor>(), descriptor};
-        provider::handler::InitializationParams params{};
+        common::InitializationParams params{};
         params.provider_id = kProviderId;
         params.bound_key_handler = imported.value().get();
         ASSERT_TRUE(handler.InitializeContext(params).has_value());
@@ -163,7 +163,7 @@ TEST(PqcProviderVerificationTest, RejectsReleasedPublicKey)
                               std::vector<std::uint8_t>(descriptor.encoded_public_key_size_bytes),
                               SignatureHandle("ML-DSA-44", key_management::KeyMaterialKind::kPublicKey)};
     PqcProviderVerifyHandler handler{std::make_unique<Executor>(), descriptor};
-    provider::handler::InitializationParams params{};
+    common::InitializationParams params{};
     params.provider_id = kProviderId;
     params.bound_key_handler = &key;
     ASSERT_TRUE(handler.InitializeContext(params).has_value());
@@ -184,7 +184,7 @@ TEST(PqcProviderVerificationTest, RejectsSingleShotRequestWithoutSignature)
     PqcProviderVerifyHandler handler{std::make_unique<Executor>(), *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
     const auto handle = SignatureHandle();
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, handle};
-    ::score::crypto::daemon::provider::handler::InitializationParams params{};
+    ::score::crypto::daemon::common::InitializationParams params{};
     params.provider_id = kProviderId;
     params.bound_key_handler = &key;
     ASSERT_TRUE(handler.InitializeContext(params).has_value());
@@ -235,7 +235,7 @@ TEST(PqcProviderVerificationTest, PropagatesBackendFailureAndRejectsWrongActor)
     // The current FFI is a placeholder and never dereferences this sentinel.
     const auto key_handle = SignatureHandle();
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, key_handle};
-    provider::handler::InitializationParams params{};
+    common::InitializationParams params{};
     params.provider_id = kProviderId;
     params.bound_key_handler = &key;
     ASSERT_TRUE(handler.InitializeContext(params).has_value());
@@ -267,7 +267,7 @@ TEST(PqcProviderVerificationTest, RequiresMatchingSignatureAlgorithm)
             PqcProviderVerifyHandler handler{std::make_unique<Executor>(), descriptor};
             const auto handle = SignatureHandle(key_algorithm);
             PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, handle};
-            provider::handler::InitializationParams params{};
+            common::InitializationParams params{};
             params.provider_id = kProviderId;
             params.bound_key_handler = &key;
 
@@ -300,7 +300,7 @@ TEST(PqcProviderVerificationTest, RequiresSignatureMaterial)
                                         *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
         PqcProviderKeyHandler key{
             reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, SignatureHandle("ML-DSA-44", kind)};
-        provider::handler::InitializationParams params{};
+        common::InitializationParams params{};
         params.provider_id = kProviderId;
         params.bound_key_handler = &key;
 
@@ -322,7 +322,7 @@ TEST(PqcProviderVerificationTest, ClearsKeyAfterFailedRebind)
     PqcProviderVerifyHandler handler{std::make_unique<Executor>(),
                                     *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, SignatureHandle()};
-    provider::handler::InitializationParams params{};
+    common::InitializationParams params{};
     params.provider_id = kProviderId;
     params.bound_key_handler = &key;
     ASSERT_TRUE(handler.InitializeContext(params).has_value());

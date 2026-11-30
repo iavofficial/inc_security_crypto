@@ -16,9 +16,9 @@
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/key_management/pqc_provider_key_handler.hpp"
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/key_management/pqc_provider_shared_secret_handler.hpp"
 
-#include "score/crypto/src/api/types/common.hpp"
+#include "score/crypto/types/common.hpp"
 #include "score/crypto/src/daemon/common/actors.hpp"
-#include "score/crypto/src/daemon/common/context_types.hpp"
+#include "score/crypto/src/daemon/common/context/context_types.hpp"
 #include "score/crypto/src/daemon/data_manager/data_manager.hpp"
 #include "score/crypto/src/daemon/key_management/core/key_management_authorization.hpp"
 #include "score/crypto/src/daemon/key_management/core/key_management_service.hpp"
@@ -26,7 +26,7 @@
 #include "score/crypto/src/daemon/key_management/nodes/key_slot_data_node.hpp"
 #include "score/crypto/src/daemon/key_management/slot/slot_registry.hpp"
 #include "score/crypto/src/daemon/provider/executors/key_mgmt_executor.hpp"
-#include "score/crypto/src/daemon/provider/handler/handler_init_params.hpp"
+#include "score/crypto/src/daemon/common/context/handler_init_params.hpp"
 
 #include <gtest/gtest.h>
 
@@ -463,7 +463,7 @@ TEST_P(PqcProviderSlotOperationsTest, RejectsValidSlotRequestWithoutSlotHandler)
     ASSERT_TRUE(handler.has_value());
     // 5. Bind the handler to the client, parent context node and provider ID,
     // as the daemon does when initializing a key-management context.
-    provider::handler::InitializationParams init{};
+    common::InitializationParams init{};
     init.client_id = kClientId;
     init.context_node_id = parent.value();
     init.provider_id = kProviderId;

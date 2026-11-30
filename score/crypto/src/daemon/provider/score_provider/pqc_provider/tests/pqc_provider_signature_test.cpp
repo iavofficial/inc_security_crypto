@@ -11,7 +11,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include "score/crypto/src/daemon/provider/handler/handler_init_params.hpp"
+#include "score/crypto/src/daemon/common/context/handler_init_params.hpp"
 #include "score/crypto/src/daemon/common/actors.hpp"
 #include "score/crypto/src/daemon/provider/handler/operations/sign_handler_operations.hpp"
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/key_management/pqc_provider_key_handler.hpp"
@@ -85,7 +85,7 @@ TEST(PqcProviderSignatureTest, ValidatesOutputBuffer)
     // creating a real backend key.
     const auto key_handle = SignatureHandle();
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, key_handle};
-    ::score::crypto::daemon::provider::handler::InitializationParams params{};
+    ::score::crypto::daemon::common::InitializationParams params{};
     params.provider_id = kProviderId;
     params.bound_key_handler = &key;
     ASSERT_TRUE(handler.InitializeContext(params).has_value());
@@ -106,7 +106,7 @@ TEST(PqcProviderSignatureTest, ValidatesSingleShotRequestAndPropagatesBackendFai
     // The current FFI is a placeholder and never dereferences this sentinel.
     const auto key_handle = SignatureHandle();
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, key_handle};
-    provider::handler::InitializationParams params{};
+    common::InitializationParams params{};
     params.provider_id = kProviderId;
     params.bound_key_handler = &key;
     ASSERT_TRUE(handler.InitializeContext(params).has_value());
@@ -149,7 +149,7 @@ TEST(PqcProviderSignatureTest, RequiresMatchingSignatureAlgorithm)
             PqcProviderSignHandler handler{std::make_unique<Executor>(), descriptor};
             const auto handle = SignatureHandle(key_algorithm);
             PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, handle};
-            provider::handler::InitializationParams params{};
+            common::InitializationParams params{};
             params.provider_id = kProviderId;
             params.bound_key_handler = &key;
 
@@ -181,7 +181,7 @@ TEST(PqcProviderSignatureTest, RejectsNonPrivateSignatureMaterial)
                                       *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
         PqcProviderKeyHandler key{
             reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, SignatureHandle("ML-DSA-44", kind)};
-        provider::handler::InitializationParams params{};
+        common::InitializationParams params{};
         params.provider_id = kProviderId;
         params.bound_key_handler = &key;
 
@@ -195,7 +195,7 @@ TEST(PqcProviderSignatureTest, RejectsMissingNativeHandleAndClearsKeyAfterFailed
 {
     PqcProviderSignHandler handler{std::make_unique<Executor>(), *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, SignatureHandle()};
-    provider::handler::InitializationParams params{};
+    common::InitializationParams params{};
     params.provider_id = kProviderId;
     params.bound_key_handler = &key;
     ASSERT_TRUE(handler.InitializeContext(params).has_value());

@@ -52,20 +52,20 @@ class PqcProviderHandlerFactory final
     /// @brief Create a handler for key-management operations (KEM).
     ///
     /// @return A key-management handler.
-    [[nodiscard]] ::score::Result<handler::Handler::Sptr> CreateKeyManagementHandler() override;
+    [[nodiscard]] ::score::Result<common::Handler::Sptr> CreateKeyManagementHandler() override;
 
     /// @brief Create a handler for a supported ML-DSA signature algorithm.
     ///
     /// @return A signature handler, or kUnsupportedAlgorithm if the algorithm
     ///         is not an ML-DSA signature algorithm.
-    [[nodiscard]] ::score::Result<::score::crypto::daemon::provider::handler::Handler::Sptr> CreateSignHandler(
+    [[nodiscard]] ::score::Result<::score::crypto::daemon::common::Handler::Sptr> CreateSignHandler(
         const AlgorithmDescriptor& algorithm) override;
 
     /// @brief Create a handler for a supported ML-DSA verification algorithm.
     ///
     /// @return A verification handler, or kUnsupportedAlgorithm if the
     ///         algorithm is not an ML-DSA signature algorithm.
-    [[nodiscard]] ::score::Result<::score::crypto::daemon::provider::handler::Handler::Sptr> CreateVerifyHandler(
+    [[nodiscard]] ::score::Result<::score::crypto::daemon::common::Handler::Sptr> CreateVerifyHandler(
         const AlgorithmDescriptor& algorithm) override;
 };
 

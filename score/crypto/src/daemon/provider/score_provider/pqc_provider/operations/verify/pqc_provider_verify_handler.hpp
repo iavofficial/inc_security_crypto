@@ -60,7 +60,7 @@ class PqcProviderVerifyHandler final : public operations::verify::ScoreVerifyHan
     /// @param init_params Context initialization parameters containing the
     ///                    bound verification key.
     [[nodiscard]] Expected<std::monostate, common::DaemonErrorCode> InitializeContext(
-        const handler::InitializationParams& init_params) override;
+        const common::InitializationParams& init_params) override;
     /// @brief Verify a complete message and signature in a single operation.
     ///
     /// Returns true for a valid signature, false for an invalid signature, and

@@ -55,7 +55,7 @@ class PqcProviderSignHandler final : public operations::sign::ScoreSignHandler
     /// The bound key must contain private signature material for the configured
     /// algorithm and have a valid native handle.
     [[nodiscard]] Expected<std::monostate, common::DaemonErrorCode> InitializeContext(
-        const ::score::crypto::daemon::provider::handler::InitializationParams& init_params) override;
+        const ::score::crypto::daemon::common::InitializationParams& init_params) override;
     /// @brief Sign a complete message in a single operation.
     ///
     /// Writes into the caller-provided buffer and returns the number of bytes written.

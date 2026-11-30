@@ -11,9 +11,9 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include "score/crypto/src/api/common/error_domain.hpp"
+#include "score/crypto/common/error_domain.hpp"
 #include "score/crypto/src/daemon/common/algorithm_catalog.hpp"
-#include "score/crypto/src/daemon/provider/handler/handler_init_params.hpp"
+#include "score/crypto/src/daemon/common/context/handler_init_params.hpp"
 #include "score/crypto/src/daemon/provider/handler/operations/sign_handler_operations.hpp"
 #include "score/crypto/src/daemon/provider/handler/operations/verify_handler_operations.hpp"
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/pqc_provider.hpp"
@@ -143,7 +143,7 @@ TEST(PqcProviderApplicationIntegrationTest, CreatesSignHandlerFromProviderToAlgo
     key_handle.is_asymmetric = true;
     key_handle.material_kind = key_management::KeyMaterialKind::kPrivateKey;
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, key_handle};
-    handler::InitializationParams params{};
+    common::InitializationParams params{};
     params.provider_id = provider.GetProviderId();
     params.bound_key_handler = &key;
     ASSERT_TRUE(handler->InitializeContext(params).has_value());
@@ -182,7 +182,7 @@ TEST(PqcProviderApplicationIntegrationTest, CreatesVerifyHandlerAndReachesAlgori
     key_handle.is_asymmetric = true;
     key_handle.material_kind = key_management::KeyMaterialKind::kPrivateKey;
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, key_handle};
-    handler::InitializationParams params{};
+    common::InitializationParams params{};
     params.provider_id = provider.GetProviderId();
     params.bound_key_handler = &key;
     ASSERT_TRUE(handler->InitializeContext(params).has_value());

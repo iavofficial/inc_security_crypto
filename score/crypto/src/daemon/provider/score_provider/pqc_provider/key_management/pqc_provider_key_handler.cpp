@@ -11,7 +11,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/key_management/pqc_provider_key_handler.hpp"
-#include "score/crypto/src/api/types/key.hpp"
+#include "score/crypto/types/key.hpp"
 #include <algorithm>
 
 namespace score::crypto::daemon::provider::score_provider::pqc_provider

@@ -60,7 +60,7 @@ cc_test(
     name = "test_key_management_kem_operations",
     srcs = ["test_key_management_kem_operations.cpp"],
     deps = [
-        "//score/crypto/src/api/contexts:crypto_contexts_impl",
+        "//score/crypto/contexts:crypto_contexts_impl",
         "//score/crypto/src/api/data_plane:data_plane_client",
         "//score/crypto/src/daemon/common",
         "//score/crypto/src/daemon/data_manager",

@@ -12,7 +12,7 @@
  ********************************************************************************/
 
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/operations/factory/pqc_provider_handler_factory.hpp"
-#include "score/crypto/src/api/common/error_domain.hpp"
+#include "score/crypto/common/error_domain.hpp"
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/operations/sign/pqc_provider_sign_handler.hpp"
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/operations/verify/pqc_provider_verify_handler.hpp"
 #include "score/crypto/src/daemon/provider/score_provider/operations/key_management/score_key_management_handler.hpp"
@@ -31,13 +31,13 @@ namespace
 ///
 /// The returned result contains no handler and uses the
 /// kUnsupportedAlgorithm error code.
-::score::Result<handler::Handler::Sptr> MakeUnsupportedAlgorithmError(const std::string& message)
+::score::Result<common::Handler::Sptr> MakeUnsupportedAlgorithmError(const std::string& message)
 {
     const ::score::result::Error error(
         static_cast<::score::result::ErrorCode>(::score::crypto::CryptoErrorCode::kUnsupportedAlgorithm),
         ::score::crypto::kCryptoErrorDomain,
         message);
-    return ::score::Result<handler::Handler::Sptr>(::score::unexpect, error);
+    return ::score::Result<common::Handler::Sptr>(::score::unexpect, error);
 }
 }  // namespace
 
@@ -48,14 +48,14 @@ PqcProviderHandlerFactory::PqcProviderHandlerFactory(std::shared_ptr<key_managem
 {
 }
 
-::score::Result<handler::Handler::Sptr> PqcProviderHandlerFactory::CreateKeyManagementHandler()
+::score::Result<common::Handler::Sptr> PqcProviderHandlerFactory::CreateKeyManagementHandler()
 {
     auto executor =
         std::make_unique<crypto_executor::KeyManagementExecutor>(m_key_factory, m_slot_handler, m_km_service);
     return std::make_shared<operations::key_management::ScoreKeyManagementHandler>(std::move(executor));
 }
 
-::score::Result<handler::Handler::Sptr> PqcProviderHandlerFactory::CreateSignHandler(
+::score::Result<common::Handler::Sptr> PqcProviderHandlerFactory::CreateSignHandler(
     const AlgorithmDescriptor& algorithm)
 {
     if (!PqcProviderSignHandler::IsAlgorithmSupported(algorithm))
@@ -67,7 +67,7 @@ PqcProviderHandlerFactory::PqcProviderHandlerFactory(std::shared_ptr<key_managem
     return std::make_shared<PqcProviderSignHandler>(std::make_unique<operations::sign::SignExecutor>(), algorithm);
 }
 
-::score::Result<handler::Handler::Sptr> PqcProviderHandlerFactory::CreateVerifyHandler(
+::score::Result<common::Handler::Sptr> PqcProviderHandlerFactory::CreateVerifyHandler(
     const AlgorithmDescriptor& algorithm)
 {
     if (!PqcProviderVerifyHandler::IsAlgorithmSupported(algorithm))

@@ -52,7 +52,7 @@ std::size_t PqcProviderSignHandler::GetSignatureSize() const noexcept
 }
 
 Expected<std::monostate, DaemonErrorCode> PqcProviderSignHandler::InitializeContext(
-    const ::score::crypto::daemon::provider::handler::InitializationParams& init_params)
+    const ::score::crypto::daemon::common::InitializationParams& init_params)
 {
     score::mw::log::LogDebug() << "DEBUG: PqcProviderSignHandler::InitializeContext called with algorithm:"
                                << m_algorithm.name;

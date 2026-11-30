@@ -7,7 +7,7 @@
  * SPDX-License-Identifier: Apache-2.0
  ********************************************************************************/
 
-#include "score/crypto/src/api/contexts/src/key_management_context_impl.hpp"
+#include "score/crypto/contexts/src/key_management_context_impl.hpp"
 #include "score/crypto/src/api/control_plane/i_connection.hpp"
 #include "score/crypto/src/api/data_plane/src/buffer_shm_transcoder.hpp"
 #include "score/crypto/src/api/data_plane/src/shm_region_registry.hpp"
