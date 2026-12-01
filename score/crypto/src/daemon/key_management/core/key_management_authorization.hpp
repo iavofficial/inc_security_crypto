@@ -21,7 +21,8 @@ namespace score::crypto::daemon::key_management
 
 /// @brief Select the permission set applicable to an operation; this does not authorize it.
 ///
-/// Public-key resources use public_key_permissions for every operation.
+/// Public-key resources use public_key_permissions, restricted to operations
+/// that can be performed with public material.
 /// For other asymmetric resources, verify, encrypt and wrap use the public
 /// half's permissions; other operations use permissions. Symmetric keys and
 /// shared secrets use permissions. Unset public-key permissions are unrestricted.
@@ -31,12 +32,14 @@ namespace score::crypto::daemon::key_management
 {
     using Permission = score::crypto::KeyOperationPermission;
 
+    constexpr Permission kPublicHalfOperations = Permission::kVerify | Permission::kEncrypt | Permission::kWrap;
     if (handle.material_kind == KeyMaterialKind::kPublicKey)
     {
-        return handle.public_key_permissions.value_or(Permission::kAll);
+        // KEM encapsulation uses kAgree and needs only the public key.
+        constexpr Permission kPublicKeyOperations = kPublicHalfOperations | Permission::kAgree | Permission::kExport;
+        return handle.public_key_permissions.value_or(Permission::kAll) & kPublicKeyOperations;
     }
 
-    constexpr Permission kPublicHalfOperations = Permission::kVerify | Permission::kEncrypt | Permission::kWrap;
     if (handle.is_asymmetric && score::crypto::HasPermission(kPublicHalfOperations, required))
     {
         return handle.public_key_permissions.value_or(Permission::kAll);
