@@ -56,7 +56,7 @@ class PqcProviderKeyFactory final : public key_management::IKeyFactory
     /// owned by this provider and permitted for key agreement. Does not create
     /// or register key material.
     [[nodiscard]] Expected<std::size_t, common::DaemonErrorCode> GetEncapsulationCiphertextSize(
-        const key_management::KeyEncapsulationRequest&) const override;
+        const AlgorithmDescriptor& algorithm) const override;
 
     /// @brief Encapsulate to an PQC Provider ML-KEM public key.
     ///
