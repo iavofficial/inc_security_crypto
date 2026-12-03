@@ -356,7 +356,7 @@ TEST_F(KeyManagementExecutorKemTest, DecapsulationRegistersADeriveOnlySecret)
 TEST_P(KeyManagementExecutorKemVariantTest, RoutesAllStandardKemParameterSets)
 {
     const auto algorithm = GetParam();
-    const auto public_key = RegisterSource(key_management::KeyMaterialKind::kPublicKey, Permission::kAgree, algorithm);
+    // Ciphertext capacity depends only on the KEM parameter set.
     common::RequestParameters size_request{algorithm};
 
     auto size = key_executor->Execute(
@@ -366,6 +366,7 @@ TEST_P(KeyManagementExecutorKemVariantTest, RoutesAllStandardKemParameterSets)
     ASSERT_TRUE(size.has_value());
     EXPECT_EQ(std::get<std::uint64_t>(size.value().front()), KemTestFactory::kCiphertext.size());
 
+    const auto public_key = RegisterSource(key_management::KeyMaterialKind::kPublicKey, Permission::kAgree, algorithm);
     std::array<std::uint8_t, KemTestFactory::kCiphertext.size()> ciphertext_out{};
     common::RequestParameters encapsulate_request{
         algorithm,
