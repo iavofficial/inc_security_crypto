@@ -152,5 +152,34 @@ TEST_F(VerifyExecutorTest, BaseHandlerReportsUnsupportedFinalize)
     EXPECT_EQ(result.error(), DaemonErrorCode::kUnsupportedOperation);
     EXPECT_EQ(base.GetOperationState(), StreamOperationState::STREAM_ACTIVE);
 }
+TEST_F(VerifyExecutorTest, SingleShotRejectsInitializedAndActiveStreams)
+{
+    common::RequestParameters request{signature_, signature_};
+    for (const auto state : {StreamOperationState::STREAM_INITIALIZED, StreamOperationState::STREAM_ACTIVE})
+    {
+        handler_.SetOperationState(state);
+        const auto result = handler_.Execute({kVerifyActor, verify_ops::VERIFY_SS}, request);
+        ASSERT_FALSE(result.has_value());
+        EXPECT_EQ(result.error(), DaemonErrorCode::kOperationInProgress);
+        EXPECT_EQ(handler_.GetOperationState(), state);
+    }
+    EXPECT_EQ(handler_.calls, 0U);
+}
+
+TEST_F(VerifyExecutorTest, ResetAllowsSingleShotAfterInit)
+{
+    handler_.SetOperationState(StreamOperationState::STREAM_INITIALIZED);
+    common::RequestParameters empty_request;
+    ASSERT_TRUE(handler_.Execute({kVerifyActor, verify_ops::VERIFY_RESET}, empty_request).has_value());
+    EXPECT_EQ(handler_.GetOperationState(), StreamOperationState::IDLE);
+
+    common::RequestParameters request{signature_, signature_};
+    const auto result = handler_.Execute({kVerifyActor, verify_ops::VERIFY_SS}, request);
+    ASSERT_TRUE(result.has_value());
+    ASSERT_EQ(result->size(), 1U);
+    EXPECT_TRUE(std::get<bool>(result->front()));
+    EXPECT_EQ(handler_.calls, 1U);
+}
+
 }  // namespace
 }  // namespace score::crypto::daemon::provider::score_provider::operations::verify

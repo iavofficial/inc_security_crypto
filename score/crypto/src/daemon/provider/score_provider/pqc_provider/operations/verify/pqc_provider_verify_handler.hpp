@@ -20,6 +20,8 @@
 #include "score/crypto/src/daemon/provider/score_provider/operations/verify/score_verify_handler.hpp"
 #include "score/pqc_provider/include/pqc_provider_ffi.h"
 
+#include <memory>
+
 namespace score::crypto::daemon::provider::score_provider::pqc_provider
 {
 
@@ -28,8 +30,8 @@ class PqcProviderKeyHandler;
 /// @brief PQC Provider implementation of the provider-neutral verification handler.
 ///
 /// Supports ML-DSA signature verification through the PQC Provider backend.
-/// The handler binds a non-owning key handler and performs single-shot
-/// verification.
+/// The handler binds a non-owning key handler and owns a native streaming
+/// context for incremental verification.
 class PqcProviderVerifyHandler final : public operations::verify::ScoreVerifyHandler
 {
   public:
@@ -72,6 +74,20 @@ class PqcProviderVerifyHandler final : public operations::verify::ScoreVerifyHan
         score::cpp::span<const std::uint8_t> data,
         score::cpp::span<const std::uint8_t> signature) override;
 
+    /// @brief Release any backend stream and return the handler to idle.
+    [[nodiscard]] Expected<std::monostate, common::DaemonErrorCode> Reset() override;
+
+    /// @brief Initialize a backend-owned incremental verification context.
+    [[nodiscard]] Expected<std::monostate, common::DaemonErrorCode> InitVerify() override;
+
+    /// @brief Pass a message fragment directly to the backend.
+    [[nodiscard]] Expected<std::monostate, common::DaemonErrorCode> UpdateVerify(
+        score::cpp::span<const std::uint8_t> data) override;
+
+    /// @brief Finalize the backend stream over all supplied fragments.
+    [[nodiscard]] Expected<bool, common::DaemonErrorCode> FinalizeVerify(
+        score::cpp::span<const std::uint8_t> signature) override;
+
     /// @brief Return the ML-DSA signature size, or zero for an unsupported algorithm.
     [[nodiscard]] std::size_t GetSignatureSize() const noexcept override;
 
@@ -79,6 +95,8 @@ class PqcProviderVerifyHandler final : public operations::verify::ScoreVerifyHan
     /// @brief Validate that the configured algorithm is a supported ML-DSA algorithm.
     [[nodiscard]] Expected<std::monostate, common::DaemonErrorCode> ValidateAlgorithm() const;
     const PqcProviderKeyHandler* m_key{nullptr};  ///< Non-owning pointer to the bound key handler.
+    std::unique_ptr<pqc_provider_verify_stream, decltype(&pqc_provider_verify_stream_destroy)> m_stream{
+        nullptr, &pqc_provider_verify_stream_destroy};
 };
 }  // namespace score::crypto::daemon::provider::score_provider::pqc_provider
 

@@ -497,7 +497,7 @@ TEST(PqcProviderKeyManagementTest, RoutesKemKeyGenerationToKemBackendPath)
     key_management::KeyGenerationRequest request{};
     request.algorithm = *::score::crypto::GetAlgorithmDescriptor("ML-KEM-768");
 
-    // The current Rust FFI is a deliberate placeholder and therefore returns
+    // The test-only FFI reports unsupported KEM operations and therefore returns
     // unsupported algorithm. The call still exercises the KEM-specific branch
     // in the factory; once the FFI is implemented this test should be changed
     // to assert the generated key metadata and public-key size.

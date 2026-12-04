@@ -57,6 +57,27 @@ typedef enum pqc_provider_algorithm
 /// released with pqc_provider_key_destroy().
 typedef struct pqc_provider_key_handle pqc_provider_key_handle;
 
+/// @brief Opaque backend-owned incremental signing context.
+/// Calls using a live stream must be serialized; destroy it exactly once.
+/// Generated-key and imported-public-key material is copied during initialization.
+/// The daemon passes this handle back to the backend without inspecting it.
+typedef struct pqc_provider_sign_stream pqc_provider_sign_stream;
+
+/// @brief Opaque backend-owned incremental verification context.
+/// A verification stream has a separate type from a signing stream.
+typedef struct pqc_provider_verify_stream pqc_provider_verify_stream;
+
+/// @brief Process-lifetime, thread-safe cryptographically secure random-byte callback.
+/// Fill the full output and return zero on success. Retain no output pointer,
+/// never call back into this API, and never unwind through the C boundary.
+typedef int (*pqc_provider_random_bytes_callback)(uint8_t* output, size_t output_len, void* user_data);
+
+/// @brief Install the random-byte provider exactly once before signature key generation.
+/// The callback and user_data must remain valid for the process lifetime.
+/// A null callback or repeated registration returns InvalidArgument.
+pqc_provider_status pqc_provider_random_bytes_provider_register(pqc_provider_random_bytes_callback callback,
+                                                                 void* user_data);
+
 // ---------------------------------------------------------------------------
 // Signature key management
 // ---------------------------------------------------------------------------
@@ -64,7 +85,9 @@ typedef struct pqc_provider_key_handle pqc_provider_key_handle;
 /// @brief Generate a signature key pair.
 ///
 /// @param algorithm Signature algorithm to use.
-/// @param key Output pointer receiving the generated key handle.
+/// @param key Output slot initially null, receiving an owned generated key handle.
+/// Failure leaves a valid initially-null slot unchanged. Missing/failing entropy
+/// returns CryptoFailure; release successful handles with key_destroy.
 /// @return PqcProviderStatusOk on success, or an error status if generation fails.
 pqc_provider_status pqc_provider_keypair_generate(pqc_provider_algorithm algorithm, pqc_provider_key_handle** key);
 
@@ -132,13 +155,84 @@ pqc_provider_status pqc_provider_verify_public_key(pqc_provider_algorithm algori
                                  size_t signature_len);
 
 // ---------------------------------------------------------------------------
+// Incremental signing
+// ---------------------------------------------------------------------------
+
+/// @brief Initialize a signing context using a generated private key.
+/// @param stream Output slot, initially null. On failure it remains null.
+/// On success the backend owns the context and the key material it needs.
+/// The caller must eventually release the context with sign_stream_destroy.
+pqc_provider_status pqc_provider_sign_init(const pqc_provider_key_handle* key,
+                                           pqc_provider_sign_stream** stream);
+
+/// @brief Feed the next message fragment into the signing context.
+/// A null message is allowed only when message_len is zero.
+/// The backend processes the fragment before returning; the caller retains it.
+/// Failed updates leave the context unchanged.
+pqc_provider_status pqc_provider_sign_update(pqc_provider_sign_stream* stream,
+                                             const uint8_t* message,
+                                             size_t message_len);
+
+/// @brief Produce the signature over all fragments, including an empty message.
+/// signature_len is input buffer capacity and output signature length.
+/// Failure leaves the context reusable for retry. Success finishes the operation;
+/// the caller must destroy the context rather than update or finalize it again.
+pqc_provider_status pqc_provider_sign_finalize(pqc_provider_sign_stream* stream,
+                                               uint8_t* signature,
+                                               size_t* signature_len);
+
+/// @brief Release a live signing context. Null is allowed.
+/// Call exactly once for each successfully initialized context, even on abort.
+void pqc_provider_sign_stream_destroy(pqc_provider_sign_stream* stream);
+
+// ---------------------------------------------------------------------------
+// Incremental verification
+// ---------------------------------------------------------------------------
+
+/// @brief Initialize verification using a generated native key.
+/// @param stream Output slot, initially null. On failure it remains null.
+/// On success the backend owns the context and the public-key material it needs.
+/// The caller must eventually release the context with verify_stream_destroy.
+pqc_provider_status pqc_provider_verify_init(const pqc_provider_key_handle* key,
+                                             pqc_provider_verify_stream** stream);
+
+/// @brief Initialize verification using imported raw public-key bytes.
+/// @param stream Output slot, initially null. On failure it remains null.
+/// The backend copies the public key during initialization.
+pqc_provider_status pqc_provider_verify_public_key_init(pqc_provider_algorithm algorithm,
+                                                        const uint8_t* public_key,
+                                                        size_t public_key_len,
+                                                        pqc_provider_verify_stream** stream);
+
+/// @brief Feed the next message fragment into the verification context.
+/// A null message is allowed only when message_len is zero.
+/// The backend processes the fragment before returning; the caller retains it.
+/// Failed updates leave the context unchanged.
+pqc_provider_status pqc_provider_verify_update(pqc_provider_verify_stream* stream,
+                                               const uint8_t* message,
+                                               size_t message_len);
+
+/// @brief Verify a signature against all fragments, including an empty message.
+/// Ok means valid; VerificationFailed means invalid. Both finish the operation,
+/// requiring destruction. Other errors leave the context reusable for retry.
+pqc_provider_status pqc_provider_verify_finalize(pqc_provider_verify_stream* stream,
+                                                 const uint8_t* signature,
+                                                 size_t signature_len);
+
+/// @brief Release a live verification context. Null is allowed.
+/// Call exactly once for each successfully initialized context, even on abort.
+void pqc_provider_verify_stream_destroy(pqc_provider_verify_stream* stream);
+
+// ---------------------------------------------------------------------------
 // KEM key management
 // ---------------------------------------------------------------------------
 
 /// @brief Generate a KEM key pair.
 ///
 /// @param algorithm KEM algorithm to use.
-/// @param key Output pointer receiving the generated key handle.
+/// @param key Output slot initially null, receiving an owned generated key handle.
+/// Failure leaves a valid initially-null slot unchanged. Missing/failing entropy
+/// returns CryptoFailure; release successful handles with key_destroy.
 /// @return PqcProviderStatusOk on success, or an error status if generation fails.
 pqc_provider_status pqc_provider_kem_keypair_generate(pqc_provider_algorithm algorithm, pqc_provider_key_handle** key);
 
