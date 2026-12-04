@@ -56,6 +56,7 @@ Expected<std::monostate, DaemonErrorCode> PqcProviderSignHandler::InitializeCont
 {
     score::mw::log::LogDebug() << "DEBUG: PqcProviderSignHandler::InitializeContext called with algorithm:"
                                << m_algorithm.name;
+    static_cast<void>(Reset());
     m_key = nullptr;
 
     // Validate the algorithm and bind the non-owning native key handle required
@@ -99,7 +100,7 @@ Expected<std::monostate, DaemonErrorCode> PqcProviderSignHandler::InitializeCont
         return make_unexpected(DaemonErrorCode::kIncompatibleKeyType);
     }
 
-    m_key = pqc_provider_key->GetNativeHandle();
+    m_key = pqc_provider_key;
     return std::monostate{};
 }
 
@@ -107,13 +108,22 @@ Expected<std::size_t, DaemonErrorCode> PqcProviderSignHandler::SingleShotSign(
     score::cpp::span<const std::uint8_t> data,
     score::cpp::span<std::uint8_t> signature)
 {
+    if (m_stream != nullptr)
+    {
+        return make_unexpected(common::DaemonErrorCode::kOperationInProgress);
+    }
+    if (data.data() == nullptr && !data.empty())
+    {
+        return make_unexpected(common::DaemonErrorCode::kInvalidArgument);
+    }
+
     const auto algorithm_result = ValidateAlgorithm();
     if (!algorithm_result.has_value())
     {
         return make_unexpected(algorithm_result.error());
     }
 
-    if (m_key == nullptr)
+    if (m_key == nullptr || m_key->GetNativeHandle() == nullptr)
     {
         return make_unexpected(DaemonErrorCode::kKeySlotEmpty);
     }
@@ -125,7 +135,8 @@ Expected<std::size_t, DaemonErrorCode> PqcProviderSignHandler::SingleShotSign(
     }
 
     std::size_t signature_length = expected_signature_length;
-    const auto status = pqc_provider_sign(m_key, data.data(), data.size(), signature.data(), &signature_length);
+    const auto status = pqc_provider_sign(
+        m_key->GetNativeHandle(), data.data(), data.size(), signature.data(), &signature_length);
     if (status != PqcProviderStatusOk || signature_length != expected_signature_length)
     {
         return make_unexpected(DaemonErrorCode::kAlgorithmExecutionFailed);
@@ -133,4 +144,86 @@ Expected<std::size_t, DaemonErrorCode> PqcProviderSignHandler::SingleShotSign(
 
     return signature_length;
 }
+
+Expected<std::monostate, common::DaemonErrorCode> PqcProviderSignHandler::Reset()
+{
+    m_stream.reset();
+    return ScoreSignHandler::Reset();
+}
+
+Expected<std::monostate, common::DaemonErrorCode> PqcProviderSignHandler::InitSign()
+{
+    // INIT restarts the operation, as required by the executor state machine.
+    static_cast<void>(Reset());
+    const auto algorithm = ValidateAlgorithm();
+    if (!algorithm.has_value())
+    {
+        return make_unexpected(algorithm.error());
+    }
+    if (m_key == nullptr)
+    {
+        return make_unexpected(common::DaemonErrorCode::kKeySlotEmpty);
+    }
+    pqc_provider_sign_stream* stream{nullptr};
+    if (m_key->GetNativeHandle() == nullptr)
+    {
+        return make_unexpected(common::DaemonErrorCode::kKeySlotEmpty);
+    }
+    const auto status = pqc_provider_sign_init(m_key->GetNativeHandle(), &stream);
+    // Adopt first so even a partially initialized backend result is released.
+    m_stream.reset(stream);
+    if (status != PqcProviderStatusOk || m_stream == nullptr)
+    {
+        m_stream.reset();
+        return make_unexpected(common::DaemonErrorCode::kAlgorithmExecutionFailed);
+    }
+    return std::monostate{};
+}
+
+Expected<std::monostate, common::DaemonErrorCode> PqcProviderSignHandler::UpdateSign(
+    score::cpp::span<const std::uint8_t> data)
+{
+    if (m_stream == nullptr)
+    {
+        return make_unexpected(common::DaemonErrorCode::kInvalidStreamOperation);
+    }
+    if (data.data() == nullptr && !data.empty())
+    {
+        return make_unexpected(common::DaemonErrorCode::kInvalidArgument);
+    }
+    if (pqc_provider_sign_update(m_stream.get(), data.data(), data.size()) != PqcProviderStatusOk)
+    {
+        return make_unexpected(common::DaemonErrorCode::kAlgorithmExecutionFailed);
+    }
+    return std::monostate{};
+}
+
+Expected<std::size_t, common::DaemonErrorCode> PqcProviderSignHandler::FinalizeSign(
+    score::cpp::span<std::uint8_t> signature)
+{
+    if (m_stream == nullptr)
+    {
+        return make_unexpected(common::DaemonErrorCode::kInvalidStreamOperation);
+    }
+    const auto expected_size = GetSignatureSize();
+    if (signature.data() == nullptr || signature.size() < expected_size)
+    {
+        return make_unexpected(common::DaemonErrorCode::kInsufficientBufferSize);
+    }
+    std::size_t signature_length = signature.size();
+    const auto status = pqc_provider_sign_finalize(m_stream.get(), signature.data(), &signature_length);
+    if (status != PqcProviderStatusOk)
+    {
+        return make_unexpected(common::DaemonErrorCode::kAlgorithmExecutionFailed);
+    }
+    // Successful backend finalization consumes the operation, even if its
+    // returned length violates the algorithm contract.
+    static_cast<void>(Reset());
+    if (signature_length != expected_size)
+    {
+        return make_unexpected(common::DaemonErrorCode::kAlgorithmExecutionFailed);
+    }
+    return signature_length;
+}
+
 }  // namespace score::crypto::daemon::provider::score_provider::pqc_provider

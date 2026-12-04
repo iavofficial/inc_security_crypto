@@ -232,7 +232,7 @@ TEST(PqcProviderVerificationTest, PropagatesBackendFailureAndRejectsWrongActor)
 {
     namespace ops = provider::handler::verify_handler_operations;
     PqcProviderVerifyHandler handler{std::make_unique<Executor>(), *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
-    // The current FFI is a placeholder and never dereferences this sentinel.
+    // The test-only FFI never dereferences this sentinel.
     const auto key_handle = SignatureHandle();
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, key_handle};
     common::InitializationParams params{};
@@ -337,5 +337,72 @@ TEST(PqcProviderVerificationTest, ClearsKeyAfterFailedRebind)
     const auto verify = handler.SingleShotVerify({}, {});
     ASSERT_FALSE(verify.has_value());
     EXPECT_EQ(verify.error(), common::DaemonErrorCode::kKeySlotEmpty);
+}
+
+TEST(PqcProviderVerificationTest, StreamingInitPropagatesPlaceholderBackendFailure)
+{
+    namespace ops = provider::handler::verify_handler_operations;
+    PqcProviderVerifyHandler handler{std::make_unique<Executor>(), *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
+    PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, SignatureHandle()};
+    common::InitializationParams params{};
+    params.provider_id = kProviderId;
+    params.bound_key_handler = &key;
+    ASSERT_TRUE(handler.InitializeContext(params).has_value());
+    common::RequestParameters request;
+    const auto init = handler.Execute({common::actors::OP_ACTOR_VERIFY_HANDLER, ops::VERIFY_INIT}, request);
+    ASSERT_FALSE(init.has_value());
+    EXPECT_EQ(init.error(), common::DaemonErrorCode::kAlgorithmExecutionFailed);
+    EXPECT_EQ(handler.GetOperationState(), common::StreamOperationState::IDLE);
+    const auto update = handler.UpdateVerify({});
+    ASSERT_FALSE(update.has_value());
+    EXPECT_EQ(update.error(), common::DaemonErrorCode::kInvalidStreamOperation);
+    EXPECT_TRUE(handler.Reset().has_value());
+}
+
+TEST(PqcProviderVerificationTest, ImportedPublicKeysPropagateStreamingBackendFailureAndRejectRelease)
+{
+    namespace ops = provider::handler::verify_handler_operations;
+    for (const auto* name : {"ML-DSA-44", "ML-DSA-65", "ML-DSA-87"})
+    {
+        SCOPED_TRACE(name);
+        const auto algorithm = *::score::crypto::GetAlgorithmDescriptor(name);
+        PqcProviderKeyHandler key{
+            nullptr,
+            std::vector<std::uint8_t>(algorithm.encoded_public_key_size_bytes, 0xA5U),
+            SignatureHandle(name, key_management::KeyMaterialKind::kPublicKey)};
+        PqcProviderVerifyHandler handler{std::make_unique<Executor>(), algorithm};
+        common::InitializationParams params{};
+        params.provider_id = kProviderId;
+        params.bound_key_handler = &key;
+        ASSERT_TRUE(handler.InitializeContext(params).has_value());
+
+        common::RequestParameters request;
+        const auto init = handler.Execute({common::actors::OP_ACTOR_VERIFY_HANDLER, ops::VERIFY_INIT}, request);
+        ASSERT_FALSE(init.has_value());
+        EXPECT_EQ(init.error(), common::DaemonErrorCode::kAlgorithmExecutionFailed);
+        EXPECT_EQ(handler.GetOperationState(), common::StreamOperationState::IDLE);
+
+        ASSERT_TRUE(key.Release().has_value());
+        const auto released = handler.InitVerify();
+        ASSERT_FALSE(released.has_value());
+        EXPECT_EQ(released.error(), common::DaemonErrorCode::kKeySlotEmpty);
+    }
+}
+
+TEST(PqcProviderVerificationTest, StreamingRejectsReleasedNativeKey)
+{
+    PqcProviderVerifyHandler handler{std::make_unique<Executor>(),
+                                    *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
+    PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, SignatureHandle()};
+    common::InitializationParams params{};
+    params.provider_id = kProviderId;
+    params.bound_key_handler = &key;
+    ASSERT_TRUE(handler.InitializeContext(params).has_value());
+    ASSERT_TRUE(key.Release().has_value());
+
+    const auto init = handler.InitVerify();
+    ASSERT_FALSE(init.has_value());
+    EXPECT_EQ(init.error(), common::DaemonErrorCode::kKeySlotEmpty);
+    EXPECT_EQ(handler.GetOperationState(), common::StreamOperationState::IDLE);
 }
 }  // namespace

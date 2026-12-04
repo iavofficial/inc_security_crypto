@@ -42,9 +42,9 @@ class VerifyExecutor;
 /// which validates the stream state machine and routes to the typed methods
 /// below.
 ///
-/// Signature encoding: signatures arrive in the fixed-length IEEE P1363 form
-/// r‖s, the stack's wire format on every provider. Providers whose native input
-/// is DER convert at this boundary.
+/// Signature encoding: ECDSA signatures use fixed-length IEEE P1363 form r‖s.
+/// Providers whose native ECDSA input is DER convert at this boundary. Other
+/// algorithms, including ML-DSA, use their algorithm-specific signature format.
 class ScoreVerifyHandler : public score::crypto::daemon::common::Handler
 {
   public:

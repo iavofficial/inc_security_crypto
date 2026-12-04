@@ -14,16 +14,21 @@
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/pqc_provider.hpp"
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/key_management/pqc_provider_key_factory.hpp"
 #include "score/crypto/src/daemon/provider/score_provider/pqc_provider/operations/factory/pqc_provider_handler_factory.hpp"
+#include "score/crypto/src/daemon/provider/score_provider/pqc_provider/pqc_provider_random.hpp"
 
 namespace score::crypto::daemon::provider::score_provider::pqc_provider
 {
 
 bool PqcProvider::InitialiseBackend(const ProviderInitContext& ctx)
 {
-    const bool initialized = true;
+    const bool initialized = InitializePqcRandomProvider();
     if (initialized)
     {
         m_factory = std::make_shared<PqcProviderKeyFactory>(ctx.numeric_id);
+    }
+    else
+    {
+        m_factory.reset();
     }
     return initialized;
 }
@@ -67,9 +72,10 @@ void PqcProvider::SetKeyManagementService(std::shared_ptr<key_management::KeyMan
 /// daemon. PQC implementation details remain below that boundary.
 std::shared_ptr<handler::ICryptoHandlerFactory> PqcProvider::CreateHandlerFactory()
 {
-    return std::make_shared<PqcProviderHandlerFactory>(m_factory,
-                                                      nullptr,  // PqcProvider slot operations are currently unsupported.
-                                                      m_keyManagementService);
+    return std::make_shared<PqcProviderHandlerFactory>(
+        m_factory,
+        nullptr,  // PqcProvider slot operations are currently unsupported.
+        m_keyManagementService);
 }
 
 }  // namespace score::crypto::daemon::provider::score_provider::pqc_provider

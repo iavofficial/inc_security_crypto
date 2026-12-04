@@ -65,7 +65,7 @@ Expected<ResponseParameters, DaemonErrorCode> VerifyExecutor::Execute(ScoreVerif
 
     if (action == verify_ops::VERIFY_SS)
     {
-        if (handler_ref.GetOperationState() == StreamOperationState::STREAM_ACTIVE)
+        if (handler_ref.GetOperationState() != StreamOperationState::IDLE)
         {
             return make_unexpected(DaemonErrorCode::kOperationInProgress);
         }

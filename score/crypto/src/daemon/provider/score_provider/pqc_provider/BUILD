@@ -13,27 +13,9 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_library")
 
+# Production combines the C++ provider with the real Rust/native implementation.
 cc_library(
     name = "provider_pqc_provider_library",
-    srcs = [
-        "pqc_provider.cpp",
-        "operations/factory/pqc_provider_handler_factory.cpp",
-        "key_management/pqc_provider_key_factory.cpp",
-        "key_management/pqc_provider_key_handler.cpp",
-        "key_management/pqc_provider_shared_secret_handler.cpp",
-        "operations/sign/pqc_provider_sign_handler.cpp",
-        "operations/verify/pqc_provider_verify_handler.cpp",
-    ],
-    hdrs = [
-        "pqc_provider_algorithm.hpp",
-        "pqc_provider.hpp",
-        "operations/factory/pqc_provider_handler_factory.hpp",
-        "key_management/pqc_provider_key_factory.hpp",
-        "key_management/pqc_provider_key_handler.hpp",
-        "key_management/pqc_provider_shared_secret_handler.hpp",
-        "operations/sign/pqc_provider_sign_handler.hpp",
-        "operations/verify/pqc_provider_verify_handler.hpp",
-    ],
     target_compatible_with = select({
         "//score/crypto/src/backend:pqc_provider_backend_active": [],
         "//conditions:default": ["@platforms//:incompatible"],
@@ -43,6 +25,36 @@ cc_library(
         "//score/crypto/src/daemon/provider/score_provider/pqc_provider:__subpackages__",
     ],
     deps = [
+        ":pqc_provider_cpp",
+        "//score/pqc_provider:pqc_provider_staticlib",
+    ],
+)
+
+# C++ validation/dispatch code can be tested with a controlled FFI implementation.
+cc_library(
+    name = "pqc_provider_cpp",
+    srcs = [
+        "pqc_provider.cpp",
+        "operations/factory/pqc_provider_handler_factory.cpp",
+        "key_management/pqc_provider_key_factory.cpp",
+        "key_management/pqc_provider_shared_secret_handler.cpp",
+    ],
+    hdrs = [
+        "pqc_provider.hpp",
+        "operations/factory/pqc_provider_handler_factory.hpp",
+        "key_management/pqc_provider_key_factory.hpp",
+        "key_management/pqc_provider_shared_secret_handler.hpp",
+    ],
+    target_compatible_with = select({
+        "//score/crypto/src/backend:pqc_provider_backend_active": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    visibility = [
+        "//score/crypto/src/daemon/provider/score_provider/pqc_provider:__subpackages__",
+    ],
+    deps = [
+        ":pqc_provider_random",
+        ":pqc_provider_signature_handlers",
         "//score/crypto/src/daemon/common:algorithm_info",
         "//score/crypto/src/daemon/key_management:key_management_headers",
         "//score/crypto/src/daemon/provider/handler:crypto_handler_factory_headers",
@@ -52,6 +64,45 @@ cc_library(
         "//score/crypto/src/daemon/provider/score_provider/operations/sign:score_sign_handler",
         "//score/crypto/src/daemon/provider/score_provider/operations/verify:score_verify_handler",
         "//score/pqc_provider:pqc_provider_ffi_headers",
-        "//score/pqc_provider:pqc_provider_staticlib",
+    ],
+)
+
+# The handler layer only depends on the C ABI. Production links the Rust backend;
+# tests can provide a controlled implementation of that same ABI.
+cc_library(
+    name = "pqc_provider_signature_handlers",
+    srcs = [
+        "key_management/pqc_provider_key_handler.cpp",
+        "operations/sign/pqc_provider_sign_handler.cpp",
+        "operations/verify/pqc_provider_verify_handler.cpp",
+    ],
+    hdrs = [
+        "key_management/pqc_provider_key_handler.hpp",
+        "operations/sign/pqc_provider_sign_handler.hpp",
+        "operations/verify/pqc_provider_verify_handler.hpp",
+        "pqc_provider_algorithm.hpp",
+    ],
+    visibility = [
+        "//score/crypto/src/daemon/provider/score_provider/pqc_provider:__subpackages__",
+    ],
+    deps = [
+        "//score/crypto/src/daemon/common",
+        "//score/crypto/src/daemon/common:algorithm_catalog",
+        "//score/crypto/src/daemon/key_management:key_handler_iface",
+        "//score/crypto/src/daemon/provider/score_provider/operations/sign:score_sign_handler",
+        "//score/crypto/src/daemon/provider/score_provider/operations/verify:score_verify_handler",
+        "//score/pqc_provider:pqc_provider_ffi_headers",
+        "@score_baselibs//score/mw/log",
+    ],
+)
+
+cc_library(
+    name = "pqc_provider_random",
+    srcs = ["pqc_provider_random.cpp"],
+    hdrs = ["pqc_provider_random.hpp"],
+    visibility = ["//score/crypto/src/daemon/provider/score_provider/pqc_provider:__subpackages__"],
+    deps = [
+        "//score/pqc_provider:pqc_provider_ffi_headers",
+        "@score_openssl//:openssl",
     ],
 )
