@@ -103,7 +103,7 @@ TEST(PqcProviderSignatureTest, ValidatesSingleShotRequestAndPropagatesBackendFai
 {
     namespace ops = provider::handler::sign_handler_operations;
     PqcProviderSignHandler handler{std::make_unique<Executor>(), *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
-    // The current FFI is a placeholder and never dereferences this sentinel.
+    // The test-only FFI never dereferences this sentinel.
     const auto key_handle = SignatureHandle();
     PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, key_handle};
     common::InitializationParams params{};
@@ -209,5 +209,45 @@ TEST(PqcProviderSignatureTest, RejectsMissingNativeHandleAndClearsKeyAfterFailed
     const auto sign = handler.SingleShotSign({}, {});
     ASSERT_FALSE(sign.has_value());
     EXPECT_EQ(sign.error(), common::DaemonErrorCode::kKeySlotEmpty);
+}
+
+TEST(PqcProviderSignatureTest, StreamingInitPropagatesPlaceholderBackendFailure)
+{
+    namespace ops = provider::handler::sign_handler_operations;
+    PqcProviderSignHandler handler{std::make_unique<Executor>(), *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
+    PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, SignatureHandle()};
+    common::InitializationParams params{};
+    params.provider_id = kProviderId;
+    params.bound_key_handler = &key;
+    ASSERT_TRUE(handler.InitializeContext(params).has_value());
+    common::RequestParameters request;
+    const auto init = handler.Execute({common::actors::OP_ACTOR_SIGN_HANDLER, ops::SIGN_INIT}, request);
+    ASSERT_FALSE(init.has_value());
+    EXPECT_EQ(init.error(), common::DaemonErrorCode::kAlgorithmExecutionFailed);
+    EXPECT_EQ(handler.GetOperationState(), common::StreamOperationState::IDLE);
+    const auto update = handler.UpdateSign({});
+    ASSERT_FALSE(update.has_value());
+    EXPECT_EQ(update.error(), common::DaemonErrorCode::kInvalidStreamOperation);
+    EXPECT_TRUE(handler.Reset().has_value());
+}
+
+TEST(PqcProviderSignatureTest, RejectsReleasedSigningKeyForStreamingAndSingleShot)
+{
+    PqcProviderSignHandler handler{std::make_unique<Executor>(),
+                                  *::score::crypto::GetAlgorithmDescriptor("ML-DSA-44")};
+    PqcProviderKeyHandler key{reinterpret_cast<pqc_provider_key_handle*>(0x1), {}, SignatureHandle()};
+    common::InitializationParams params{};
+    params.provider_id = kProviderId;
+    params.bound_key_handler = &key;
+    ASSERT_TRUE(handler.InitializeContext(params).has_value());
+    ASSERT_TRUE(key.Release().has_value());
+
+    const auto init = handler.InitSign();
+    ASSERT_FALSE(init.has_value());
+    EXPECT_EQ(init.error(), common::DaemonErrorCode::kKeySlotEmpty);
+    const auto single_shot = handler.SingleShotSign({}, {});
+    ASSERT_FALSE(single_shot.has_value());
+    EXPECT_EQ(single_shot.error(), common::DaemonErrorCode::kKeySlotEmpty);
+    EXPECT_EQ(handler.GetOperationState(), common::StreamOperationState::IDLE);
 }
 }  // namespace

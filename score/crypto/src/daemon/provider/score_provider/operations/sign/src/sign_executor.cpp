@@ -65,7 +65,7 @@ Expected<ResponseParameters, DaemonErrorCode> SignExecutor::Execute(ScoreSignHan
 
     if (action == sign_ops::SIGN_SS)
     {
-        if (handler_ref.GetOperationState() == StreamOperationState::STREAM_ACTIVE)
+        if (handler_ref.GetOperationState() != StreamOperationState::IDLE)
         {
             return make_unexpected(DaemonErrorCode::kOperationInProgress);
         }

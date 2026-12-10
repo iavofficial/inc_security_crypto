@@ -20,14 +20,18 @@
 #include "score/crypto/src/daemon/provider/score_provider/operations/sign/score_sign_handler.hpp"
 #include "score/pqc_provider/include/pqc_provider_ffi.h"
 
+#include <memory>
+
 namespace score::crypto::daemon::provider::score_provider::pqc_provider
 {
+
+class PqcProviderKeyHandler;
 
 /// @brief PQC Provider implementation of the provider-neutral signature handler.
 ///
 /// Supports ML-DSA signing through the PQC Provider backend. The handler binds
-/// a non-owning native key handle and writes single-shot signatures into
-/// caller-provided buffers.
+/// a non-owning key handler and owns a native streaming context. Signatures
+/// are written into caller-provided buffers.
 class PqcProviderSignHandler final : public operations::sign::ScoreSignHandler
 {
   public:
@@ -62,6 +66,20 @@ class PqcProviderSignHandler final : public operations::sign::ScoreSignHandler
     [[nodiscard]] Expected<std::size_t, common::DaemonErrorCode> SingleShotSign(
         score::cpp::span<const std::uint8_t> data,
         score::cpp::span<std::uint8_t> signature) override;
+    /// @brief Release any backend stream and return the handler to idle.
+    [[nodiscard]] Expected<std::monostate, common::DaemonErrorCode> Reset() override;
+
+    /// @brief Initialize a backend-owned incremental signing context.
+    [[nodiscard]] Expected<std::monostate, common::DaemonErrorCode> InitSign() override;
+
+    /// @brief Pass a message fragment directly to the backend.
+    [[nodiscard]] Expected<std::monostate, common::DaemonErrorCode> UpdateSign(
+        score::cpp::span<const std::uint8_t> data) override;
+
+    /// @brief Finalize the backend stream over all supplied fragments.
+    [[nodiscard]] Expected<std::size_t, common::DaemonErrorCode> FinalizeSign(
+        score::cpp::span<std::uint8_t> signature) override;
+
     /// @brief Return the ML-DSA signature size, or zero for an unsupported algorithm.
     [[nodiscard]] std::size_t GetSignatureSize() const noexcept override;
 
@@ -69,7 +87,9 @@ class PqcProviderSignHandler final : public operations::sign::ScoreSignHandler
     /// @brief Validate that the configured algorithm is a supported ML-DSA algorithm.
     [[nodiscard]] Expected<std::monostate, common::DaemonErrorCode> ValidateAlgorithm() const;
 
-    pqc_provider_key_handle* m_key{nullptr};    ///< Non-owning handle borrowed from the bound key handler.
+    const PqcProviderKeyHandler* m_key{nullptr};  ///< Non-owning pointer to the bound key handler.
+    std::unique_ptr<pqc_provider_sign_stream, decltype(&pqc_provider_sign_stream_destroy)> m_stream{
+        nullptr, &pqc_provider_sign_stream_destroy};
 };
 
 }  // namespace score::crypto::daemon::provider::score_provider::pqc_provider

@@ -44,6 +44,7 @@ Expected<std::monostate, common::DaemonErrorCode> PqcProviderVerifyHandler::Vali
 Expected<std::monostate, common::DaemonErrorCode> PqcProviderVerifyHandler::InitializeContext(
     const common::InitializationParams& init_params)
 {
+    static_cast<void>(Reset());
     m_key = nullptr;
     // Validate the algorithm and bind the non-owning key handler required
     // for signature verification.
@@ -99,6 +100,15 @@ Expected<bool, common::DaemonErrorCode> PqcProviderVerifyHandler::SingleShotVeri
     score::cpp::span<const std::uint8_t> data,
     score::cpp::span<const std::uint8_t> signature)
 {
+    if (m_stream != nullptr)
+    {
+        return make_unexpected(common::DaemonErrorCode::kOperationInProgress);
+    }
+    if (data.data() == nullptr && !data.empty())
+    {
+        return make_unexpected(common::DaemonErrorCode::kInvalidArgument);
+    }
+
     // Verify a complete message and signature in a single operation.
     auto algorithm = ValidateAlgorithm();
     if (!algorithm.has_value())
@@ -157,4 +167,94 @@ Expected<bool, common::DaemonErrorCode> PqcProviderVerifyHandler::SingleShotVeri
     }
     return true;
 }
+
+Expected<std::monostate, common::DaemonErrorCode> PqcProviderVerifyHandler::Reset()
+{
+    m_stream.reset();
+    return ScoreVerifyHandler::Reset();
+}
+
+Expected<std::monostate, common::DaemonErrorCode> PqcProviderVerifyHandler::InitVerify()
+{
+    // INIT restarts the operation, as required by the executor state machine.
+    static_cast<void>(Reset());
+    const auto algorithm = ValidateAlgorithm();
+    if (!algorithm.has_value())
+    {
+        return make_unexpected(algorithm.error());
+    }
+    if (m_key == nullptr)
+    {
+        return make_unexpected(common::DaemonErrorCode::kKeySlotEmpty);
+    }
+    pqc_provider_verify_stream* stream{nullptr};
+    pqc_provider_status status;
+    const auto* native_key = m_key->GetNativeHandle();
+    if (native_key != nullptr)
+    {
+        status = pqc_provider_verify_init(native_key, &stream);
+    }
+    else
+    {
+        std::size_t public_key_size{0U};
+        const auto* public_key = m_key->GetPublicKey(public_key_size);
+        if (public_key == nullptr || public_key_size != m_algorithm.encoded_public_key_size_bytes)
+        {
+            return make_unexpected(common::DaemonErrorCode::kKeySlotEmpty);
+        }
+        const auto signature_algorithm = Algorithm(m_algorithm);
+        if (!signature_algorithm.has_value())
+        {
+            return make_unexpected(signature_algorithm.error());
+        }
+        status = pqc_provider_verify_public_key_init(signature_algorithm.value(), public_key, public_key_size, &stream);
+    }
+    // Adopt first so even a partially initialized backend result is released.
+    m_stream.reset(stream);
+    if (status != PqcProviderStatusOk || m_stream == nullptr)
+    {
+        m_stream.reset();
+        return make_unexpected(common::DaemonErrorCode::kAlgorithmExecutionFailed);
+    }
+    return std::monostate{};
+}
+
+Expected<std::monostate, common::DaemonErrorCode> PqcProviderVerifyHandler::UpdateVerify(
+    score::cpp::span<const std::uint8_t> data)
+{
+    if (m_stream == nullptr)
+    {
+        return make_unexpected(common::DaemonErrorCode::kInvalidStreamOperation);
+    }
+    if (data.data() == nullptr && !data.empty())
+    {
+        return make_unexpected(common::DaemonErrorCode::kInvalidArgument);
+    }
+    if (pqc_provider_verify_update(m_stream.get(), data.data(), data.size()) != PqcProviderStatusOk)
+    {
+        return make_unexpected(common::DaemonErrorCode::kAlgorithmExecutionFailed);
+    }
+    return std::monostate{};
+}
+
+Expected<bool, common::DaemonErrorCode> PqcProviderVerifyHandler::FinalizeVerify(
+    score::cpp::span<const std::uint8_t> signature)
+{
+    if (m_stream == nullptr)
+    {
+        return make_unexpected(common::DaemonErrorCode::kInvalidStreamOperation);
+    }
+    if (signature.data() == nullptr || signature.size() != GetSignatureSize())
+    {
+        return make_unexpected(common::DaemonErrorCode::kInvalidArgument);
+    }
+    const auto status = pqc_provider_verify_finalize(m_stream.get(), signature.data(), signature.size());
+    if (status != PqcProviderStatusOk && status != PqcProviderStatusVerificationFailed)
+    {
+        return make_unexpected(common::DaemonErrorCode::kAlgorithmExecutionFailed);
+    }
+    static_cast<void>(Reset());
+    return status == PqcProviderStatusOk;
+}
+
 }  // namespace score::crypto::daemon::provider::score_provider::pqc_provider
